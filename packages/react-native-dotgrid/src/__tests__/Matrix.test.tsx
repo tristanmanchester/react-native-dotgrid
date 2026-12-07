@@ -50,28 +50,13 @@ describe('Matrix Component', () => {
     });
   });
 
-  describe('Accessibility announcements', () => {
-    test('announces once on initial mount', () => {
+  describe('Accessibility', () => {
+    test('labels the matrix without interrupting the screen reader', () => {
       const announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
 
       render(<Matrix rows={2} cols={2} ariaLabel="Playing" pattern={[[1, 0], [0, 1]]} />);
 
-      expect(announceSpy).toHaveBeenCalledTimes(1);
-      expect(announceSpy).toHaveBeenCalledWith('Playing');
-    });
-
-    test('does not re-announce when the ariaLabel changes after mount', () => {
-      const announceSpy = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-      const { rerender } = render(
-        <Matrix rows={2} cols={2} ariaLabel="Playing" pattern={[[1, 0], [0, 1]]} />
-      );
-
-      expect(announceSpy).toHaveBeenCalledTimes(1);
-
-      rerender(<Matrix rows={2} cols={2} ariaLabel="Paused" pattern={[[1, 0], [0, 1]]} />);
-      rerender(<Matrix rows={2} cols={2} ariaLabel="Stopped" pattern={[[1, 0], [0, 1]]} />);
-
-      expect(announceSpy).toHaveBeenCalledTimes(1);
+      expect(announceSpy).not.toHaveBeenCalled();
     });
   });
 

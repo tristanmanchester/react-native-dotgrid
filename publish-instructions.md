@@ -1,65 +1,17 @@
-# Publishing react-native-dotgrid to npm
+# Releasing react-native-dotgrid
 
-Your package is ready to publish! Here's what you need to do:
+From the repository root:
 
-## Package Status ✅
-- Package name: `react-native-dotgrid` (available!)
-- Version: 0.2.0
-- License: MIT
-- Size: ~27KB
-- Tests: All 37 passing
-- Build: Complete
+1. `npm run check`: type check (tsrs), lint (oxlint), tests, and a type check of the example app.
+2. Run the example on a simulator: `npm run example:ios`.
+3. `npm run smoke:pack`: installs the packed tarball into a copy of the example and runs Expo Doctor, an iOS prebuild and a web export.
+4. Bump `version` in `packages/react-native-dotgrid/package.json` and add a `CHANGELOG.md` entry. Copy it to the root `CHANGELOG.md`.
+5. Commit, then publish and tag:
 
-## Step 1: Login to npm
-
-Run this command in your terminal:
 ```bash
-npm login
+npm publish -w react-native-dotgrid
+git tag v<version> && git push origin main --tags
+gh release create v<version> --notes-file <(sed -n '/^## <version>/,/^## /p' CHANGELOG.md | sed '$d')
 ```
 
-When prompted, enter:
-- Username: `tmanchester96`
-- Password: (your password)
-- Email: `tmanchester96@gmail.com`
-
-## Step 2: Publish
-
-Once logged in, publish your package:
-```bash
-npm publish
-```
-
-## Step 3: Verify
-
-After publishing, your package will be available at:
-- npm: https://www.npmjs.com/package/react-native-dotgrid
-- Install: `npm install react-native-dotgrid`
-
-## What Gets Published
-
-- ✅ Source TypeScript files (`src/`)
-- ✅ Built JavaScript files (`dist/`)
-- ✅ TypeScript definitions
-- ✅ README with animations
-- ✅ CHANGELOG
-- ✅ LICENSE
-- ❌ Example app (excluded)
-- ❌ Tests (excluded)
-- ❌ Demo WebP files (excluded)
-- ❌ Scripts (excluded)
-
-## After Publishing
-
-1. Create a GitHub release with tag `v0.2.0`
-2. Share on social media
-3. Consider submitting to React Native Directory
-
-## Future Updates
-
-To publish updates:
-1. Update version in `package.json`
-2. Update `CHANGELOG.md`
-3. Run `npm run build`
-4. Run `npm publish`
-
-Good luck with your first npm package! 🎉
+`npm publish` runs the `prepare` script, which builds `dist/`. Only `dist`, `README.md`, `CHANGELOG.md` and `LICENSE` are published.

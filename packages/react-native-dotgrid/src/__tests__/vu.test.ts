@@ -1,4 +1,5 @@
 import { vu } from '../presets';
+import { getNewestPeakIndex, getVuColumnTop } from '../frameInternals';
 import { createVuFrame, normaliseFrames } from '../utils';
 
 describe('vu mode and frames', () => {
@@ -12,6 +13,28 @@ describe('vu mode and frames', () => {
     expect(frame[4][0]).toBeGreaterThan(0);
     expect(frame[5][0]).toBeGreaterThan(0);
     expect(frame[6][0]).toBeGreaterThan(0);
+  });
+
+  test('peak columns always show a peak; bar columns can be empty', () => {
+    expect(getVuColumnTop(0, 6, 'peak')).toBe(5);
+    expect(getVuColumnTop(0, 6, 'bar')).toBe(6);
+    expect(getVuColumnTop(0.5, 6, 'peak')).toBe(3);
+    expect(getVuColumnTop(1, 6, 'bar')).toBe(0);
+    expect(getVuColumnTop(Number.NaN, 6, 'bar')).toBe(6);
+  });
+
+  test('getNewestPeakIndex finds the top lit dot of the last column on the grid', () => {
+    expect(getNewestPeakIndex(4, 4, [1, 0.5, 0], 'peak')).toBe(3 * 4 + 2);
+    // More levels than columns: the last column on the grid is the newest.
+    expect(getNewestPeakIndex(4, 2, [0, 1, 0.5], 'peak')).toBe(1);
+    expect(getNewestPeakIndex(4, 4, [0.5, 0], 'bar')).toBe(-1);
+    expect(getNewestPeakIndex(4, 4, [], 'peak')).toBe(-1);
+  });
+
+  test('vu preset draws the peak style', () => {
+    const frame = vu(1, [0.5], 'peak');
+
+    expect(frame.map((row) => row[0])).toEqual([0.25, 0.25, 0.25, 1, 0.75, 0.5, 0.5]);
   });
 
   test('vu preset uses the same bottom-up fill logic', () => {

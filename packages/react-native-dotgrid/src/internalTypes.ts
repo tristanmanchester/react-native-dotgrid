@@ -1,12 +1,6 @@
-import type { Frame, MatrixMode } from './types';
+import type { Frame, MatrixMode, VuStyle } from './types';
 
 export type PackedFrame = number[];
-
-export type RgbChannels = {
-  r: number;
-  g: number;
-  b: number;
-};
 
 export type FrameInputOptions = {
   pattern?: Frame;
@@ -15,6 +9,7 @@ export type FrameInputOptions = {
   cols: number;
   mode: MatrixMode;
   levels?: number[];
+  vuStyle?: VuStyle;
 };
 
 export type MatrixAnimationDriverOptions = {

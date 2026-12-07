@@ -5,7 +5,7 @@ import {
   normaliseFrame
 } from './frameInternals';
 import type { FrameInputOptions } from './internalTypes';
-import type { Frame } from './types';
+import type { Frame, VuStyle } from './types';
 
 export { createEmptyFrame, createVuFrame, normaliseFrame };
 
@@ -18,7 +18,11 @@ export const normaliseFrames = (
     mapVuFrame: createVuFrame
   });
 
-export const deriveVuLevelsFrame = (rows: number, cols: number, levels?: number[]): Frame =>
-  createVuFrame(rows, cols, levels);
+export const deriveVuLevelsFrame = (
+  rows: number,
+  cols: number,
+  levels?: number[],
+  style: VuStyle = 'bar'
+): Frame => createVuFrame(rows, cols, levels, style);
 
 export { clamp, getFrameDurationMs } from './math';

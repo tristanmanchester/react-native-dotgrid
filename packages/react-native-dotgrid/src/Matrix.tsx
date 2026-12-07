@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { View, AccessibilityInfo } from 'react-native';
+import React, { useMemo } from 'react';
+import { View } from 'react-native';
 
 import { compileFrames } from './frameCompiler';
 import { createDotLayout, getMatrixAxisSize, normaliseGridDimension } from './layout';
@@ -11,7 +11,8 @@ import {
   DEFAULT_PALETTE,
   DEFAULT_RENDERER,
   DEFAULT_SIZE,
-  MatrixProps
+  DEFAULT_VU_STYLE,
+  type MatrixProps
 } from './types';
 
 export const Matrix: React.FC<MatrixProps> = ({
@@ -29,6 +30,8 @@ export const Matrix: React.FC<MatrixProps> = ({
   loop = true,
   mode = 'default',
   levels,
+  vuStyle = DEFAULT_VU_STYLE,
+  peakHalo,
   onFrame,
   accessibilityLabel,
   ariaLabel,
@@ -43,16 +46,11 @@ export const Matrix: React.FC<MatrixProps> = ({
   const height = getMatrixAxisSize(safeRows, size, gap);
   const dots = useMemo(() => createDotLayout(safeRows, safeCols, size, gap), [safeRows, safeCols, size, gap]);
   const compiled = useMemo(
-    () => compileFrames({ pattern, frames, rows: safeRows, cols: safeCols, mode, levels }),
-    [pattern, frames, safeRows, safeCols, mode, levels]
+    () => compileFrames({ pattern, frames, rows: safeRows, cols: safeCols, mode }),
+    [pattern, frames, safeRows, safeCols, mode]
   );
 
   const label = ariaLabel || accessibilityLabel || presetLabel || 'Dot matrix display';
-  const initialLabelRef = useRef(label);
-
-  useEffect(() => {
-    AccessibilityInfo.announceForAccessibility?.(initialLabelRef.current);
-  }, []);
 
   const rendererProps = {
     rows: safeRows,
@@ -69,6 +67,9 @@ export const Matrix: React.FC<MatrixProps> = ({
     loop,
     paused,
     mode,
+    levels,
+    vuStyle,
+    peakHalo,
     onFrame,
     frameCount: compiled.frameCount,
     isStatic: compiled.isStatic,

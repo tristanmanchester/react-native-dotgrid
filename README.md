@@ -53,20 +53,15 @@ Install Reanimated and Skia with your platform tooling so versions stay compatib
 npx expo install @shopify/react-native-skia react-native-reanimated react-native-worklets
 ```
 
-If your app still requires manual Reanimated Babel setup, keep the plugin last:
+Expo projects need no Babel changes: `babel-preset-expo` adds the worklets plugin. In a bare React Native app, add it last:
 
 ```js
 // babel.config.js
 module.exports = {
   presets: ['module:@react-native/babel-preset'],
-  plugins: [
-    // ... other plugins
-    'react-native-reanimated/plugin' // ← Must be last
-  ]
+  plugins: ['react-native-worklets/plugin'] // must be last
 };
 ```
-
-For Expo projects, see [`example/babel.config.js`](example/babel.config.js) for a working setup.
 
 For web, Skia requires CanvasKit setup. Follow the official [React Native Skia web instructions](https://shopify.github.io/react-native-skia/docs/getting-started/web/).
 
@@ -210,6 +205,45 @@ function AudioVisualizer() {
 }
 ```
 
+For a meter that updates often, pass a Reanimated shared value. The meter then
+redraws on the UI thread and the component never re-renders:
+
+```tsx
+import { Matrix } from 'react-native-dotgrid';
+import { useSharedValue } from 'react-native-reanimated';
+
+function ConversationMeter() {
+  const levels = useSharedValue<number[]>([]);
+
+  // Push a new column from a worklet or a JS callback; keep the last 9.
+  const onLevel = (level: number) => {
+    levels.value = [...levels.value, level].slice(-9);
+  };
+
+  return (
+    <Matrix
+      rows={6}
+      cols={9}
+      size={12}
+      gap={5}
+      mode="vu"
+      vuStyle="peak"
+      levels={levels}
+      palette={{ off: '#2c2125', on: ['#35282c', '#5d454b', '#a77a80', '#e7b3b9'] }}
+      peakHalo={{ color: 'rgba(231,179,185,0.18)', width: 4 }}
+    />
+  );
+}
+```
+
+`vuStyle="peak"` marks the top of each column: the peak dot is brightest, the
+dot under it a step dimmer, the rest of the column dimmer again, and the dots
+above it faintest. Columns past the end of `levels` stay off, so a meter that
+fills left to right shows only what it has heard. A four-colour `palette.on`
+gives each of those steps its own colour. `peakHalo` rings the newest column's
+peak and makes it breathe; breathing stops while `paused` is set or Reduce
+Motion is on.
+
 ### Static VU Pattern
 
 Create static VU meter displays using the `vu()` helper:
@@ -265,7 +299,9 @@ Customize colors, sizing, and spacing:
 | **palette** | `Palette` | See below | Color configuration |
 | **brightness** | `number` | `1` | Global brightness (0-1) |
 | **mode** | `'default' \| 'vu'` | `'default'` | Rendering mode |
-| **levels** | `number[]` | - | VU meter levels (0-1) per column |
+| **levels** | `number[] \| SharedValue<number[]>` | - | VU meter levels (0-1) per column. A shared value updates on the UI thread |
+| **vuStyle** | `'bar' \| 'peak'` | `'bar'` | How VU mode draws each column |
+| **peakHalo** | `{ color: string; width?: number }` | - | VU mode: ring and breathe the newest column's peak |
 | **onFrame** | `(index: number) => void` | - | Frame change callback |
 | **accessibilityLabel** | `string` | - | Screen reader label |
 
@@ -275,8 +311,10 @@ Customize colors, sizing, and spacing:
 type Frame = number[][];  // 2D array, values 0-1 (brightness)
 
 type Palette = {
-  on: string;         // Active dot color
-  off: string;        // Inactive dot color
+  // Lit dot colour. One colour fades with the dot's value; a list of colours
+  // (dimmest first) picks a colour by value and draws it at full brightness.
+  on: string | readonly string[];
+  off: string;         // Unlit dot colour
   background?: string; // Optional background
 };
 ```

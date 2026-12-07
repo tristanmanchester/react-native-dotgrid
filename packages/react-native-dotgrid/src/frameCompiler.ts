@@ -1,7 +1,7 @@
 import { fillVuColumns, createEmptyFrame, mapFrameInputs } from './frameInternals';
 import type { FrameInputOptions, PackedFrame } from './internalTypes';
 import { clamp } from './math';
-import type { Frame } from './types';
+import type { Frame, VuStyle } from './types';
 
 type CompiledFrames = {
   frames: PackedFrame[];
@@ -22,18 +22,39 @@ export const packFrame = (frame: Frame, rows: number, cols: number): PackedFrame
   return packed;
 };
 
-export const createVuPackedFrame = (rows: number, cols: number, levels?: number[]): PackedFrame => {
-  const packed = new Array<number>(rows * cols).fill(0);
+/** Runs on the UI thread for live meters, and on JS for tests and presets. */
+export const createVuPackedFrame = (
+  rows: number,
+  cols: number,
+  levels: readonly number[] | undefined,
+  style: VuStyle
+): PackedFrame => {
+  'worklet';
 
-  fillVuColumns(rows, cols, levels, (row, col, value) => {
+  const packed: number[] = [];
+  for (let index = 0; index < rows * cols; index += 1) {
+    packed.push(0);
+  }
+
+  fillVuColumns(rows, cols, levels, style, (row, col, value) => {
     packed[row * cols + col] = value;
   });
 
   return packed;
 };
 
-export const compileFrames = (options: FrameInputOptions): CompiledFrames => {
+/**
+ * Packs pattern/frames input for the renderers. VU frames are built from
+ * `levels` on the UI thread instead (see useRendererFrameState), so VU mode
+ * compiles to a single placeholder frame.
+ */
+export const compileFrames = (options: Omit<FrameInputOptions, 'levels' | 'vuStyle'>): CompiledFrames => {
   const { rows, cols, mode } = options;
+
+  if (mode === 'vu') {
+    return { frames: [], frameCount: 1, isStatic: false };
+  }
+
   const compiledFrames = mapFrameInputs(options, createEmptyFrame(rows, cols), {
     mapFrame: packFrame,
     mapVuFrame: createVuPackedFrame
@@ -42,6 +63,6 @@ export const compileFrames = (options: FrameInputOptions): CompiledFrames => {
   return {
     frames: compiledFrames,
     frameCount: compiledFrames.length,
-    isStatic: mode === 'default' && compiledFrames.length <= 1
+    isStatic: compiledFrames.length <= 1
   };
 };

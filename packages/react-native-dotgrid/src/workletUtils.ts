@@ -1,4 +1,4 @@
-import type { PackedFrame, RgbChannels } from './internalTypes';
+import type { PackedFrame } from './internalTypes';
 
 const clampValue = (value: number, min = 0, max = 1): number => {
   'worklet';
@@ -78,20 +78,32 @@ export const getPackedFrameValue = (
   return frame[index] ?? 0;
 };
 
-export const computeDotOpacity = (
-  value: number,
-  brightness: number
-): number => {
+/**
+ * Index into the palette's lit colours for a dot's value. With one colour it is
+ * always 0; with a ramp, 0..1 is split into equal bands, dimmest first.
+ */
+export const getDotColorIndex = (value: number, colorCount: number): number => {
   'worklet';
 
-  return clampValue(value * brightness);
+  if (colorCount <= 1) {
+    return 0;
+  }
+
+  const band = Math.ceil(clampValue(value) * colorCount) - 1;
+
+  return Math.min(colorCount - 1, Math.max(0, band));
 };
 
-export const rgbaFromChannels = (
-  color: RgbChannels,
-  alpha: number
-): string => {
+/**
+ * Opacity of a lit dot. A single colour fades with the dot's value; a colour
+ * ramp already encodes the value, so lit dots draw at full brightness.
+ */
+export const getDotOpacity = (value: number, brightness: number, isRamp: boolean): number => {
   'worklet';
 
-  return `rgba(${color.r}, ${color.g}, ${color.b}, ${clampValue(alpha)})`;
+  if (isRamp) {
+    return value > 0 ? clampValue(brightness) : 0;
+  }
+
+  return clampValue(value * brightness);
 };

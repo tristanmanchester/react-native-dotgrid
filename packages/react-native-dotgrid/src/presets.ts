@@ -1,4 +1,4 @@
-import type { Frame } from './types';
+import type { Frame, VuStyle } from './types';
 import { clamp, createEmptyFrame, createVuFrame, normaliseFrame } from './utils';
 
 export const empty = (rows: number, cols: number): Frame => createEmptyFrame(rows, cols, 0);
@@ -285,7 +285,8 @@ export const chevronRightFrame: Frame = chevronRight(7, 7);
  *
  * @param cols - Number of columns (one per level/band)
  * @param levels - Array of levels (0-1) for each column
- * @returns Frame with columns lit from bottom based on levels
+ * @param style - `bar` lights each column from the bottom; `peak` marks its top
+ * @returns 7-row frame drawn the same way as `mode="vu"`
  *
  * @example
  * ```tsx
@@ -295,7 +296,7 @@ export const chevronRightFrame: Frame = chevronRight(7, 7);
  * <Matrix rows={7} cols={5} pattern={vu(5, levels)} />
  * ```
  */
-export function vu(cols: number, levels: number[]): Frame {
+export function vu(cols: number, levels: number[], style: VuStyle = 'bar'): Frame {
   // Default to 7 rows to match the published preset grid size.
-  return createVuFrame(7, cols, levels);
+  return createVuFrame(7, cols, levels, style);
 }

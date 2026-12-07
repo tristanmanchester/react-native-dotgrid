@@ -1,54 +1,64 @@
-import React from 'react';
-import Animated, { useAnimatedProps } from 'react-native-reanimated';
+import React, { useMemo } from 'react';
+import { createAnimatedComponent, useAnimatedProps } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
-import {
-  computeDotOpacity,
-  getPackedFrameAt,
-  getPackedFrameValue
-} from '../workletUtils';
+import { resolveLitColors } from '../paletteColors';
+import { getDotColorIndex, getDotOpacity, getPackedFrameValue } from '../workletUtils';
 
 import type { AnimatedFrameState, RendererCommonProps } from './types';
 import { useRendererFrameState } from './useRendererFrameState';
 
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedCircle = createAnimatedComponent(Circle);
 
 type AnimatedDotProps = {
   index: number;
   cx: number;
   cy: number;
   r: number;
-  fill: string;
+  colors: readonly string[];
+  isRamp: boolean;
   animatedState: AnimatedFrameState;
 };
 
-const AnimatedDot: React.FC<AnimatedDotProps> = ({
-  index,
-  cx,
-  cy,
-  r,
-  fill,
-  animatedState
-}) => {
-  const { framesSV, frameIndex, brightnessSV } = animatedState;
+const AnimatedDot: React.FC<AnimatedDotProps> = ({ index, cx, cy, r, colors, isRamp, animatedState }) => {
+  const { activeFrame, brightnessSV, peakIndex, peakScale } = animatedState;
 
   const animatedProps = useAnimatedProps(() => {
-    'worklet';
-
-    const frame = getPackedFrameAt(framesSV.value, frameIndex.value);
-    const value = getPackedFrameValue(frame, index);
+    const value = getPackedFrameValue(activeFrame.value, index);
 
     return {
-      opacity: computeDotOpacity(value, brightnessSV.value)
-    } as const;
-  }, [index]);
+      fill: colors[getDotColorIndex(value, colors.length)],
+      opacity: getDotOpacity(value, brightnessSV.value, isRamp),
+      r: peakIndex.value === index ? r * peakScale.value : r
+    };
+  });
 
-  return <AnimatedCircle cx={cx} cy={cy} r={r} fill={fill} animatedProps={animatedProps} opacity={0} />;
+  return <AnimatedCircle cx={cx} cy={cy} r={r} fill={colors[0]} opacity={0} animatedProps={animatedProps} />;
+};
+
+type PeakHaloRingProps = {
+  dots: RendererCommonProps['dots'];
+  color: string;
+  width: number;
+  peakIndex: AnimatedFrameState['peakIndex'];
+};
+
+const PeakHaloRing: React.FC<PeakHaloRingProps> = ({ dots, color, width, peakIndex }) => {
+  const animatedProps = useAnimatedProps(() => {
+    const dot = dots[peakIndex.value];
+
+    return dot
+      ? { cx: dot.cx, cy: dot.cy, r: dot.r + width, opacity: 1 }
+      : { cx: 0, cy: 0, r: 0, opacity: 0 };
+  });
+
+  return <AnimatedCircle cx={0} cy={0} r={0} fill={color} opacity={0} animatedProps={animatedProps} />;
 };
 
 export const SvgMatrixRenderer: React.FC<RendererCommonProps> = (props) => {
-  const { width, height, dots, palette, brightness, frames, isStatic } = props;
+  const { width, height, dots, palette, brightness, frames, isStatic, peakHalo, size } = props;
   const animatedState = useRendererFrameState(props);
+  const { colors, isRamp } = useMemo(() => resolveLitColors(palette.on), [palette.on]);
   const firstFrame = frames[0] ?? [];
 
   return (
@@ -56,17 +66,29 @@ export const SvgMatrixRenderer: React.FC<RendererCommonProps> = (props) => {
       {dots.map((dot) => (
         <Circle key={`off-${dot.key}`} cx={dot.cx} cy={dot.cy} r={dot.r} fill={palette.off} />
       ))}
+      {peakHalo && !isStatic ? (
+        <PeakHaloRing
+          dots={dots}
+          color={peakHalo.color}
+          width={peakHalo.width ?? size / 3}
+          peakIndex={animatedState.peakIndex}
+        />
+      ) : null}
       {isStatic
-        ? dots.map((dot) => (
-            <Circle
-              key={`on-${dot.key}`}
-              cx={dot.cx}
-              cy={dot.cy}
-              r={dot.r}
-              fill={palette.on}
-              opacity={computeDotOpacity(firstFrame[dot.index] ?? 0, brightness)}
-            />
-          ))
+        ? dots.map((dot) => {
+            const value = getPackedFrameValue(firstFrame, dot.index);
+
+            return (
+              <Circle
+                key={`on-${dot.key}`}
+                cx={dot.cx}
+                cy={dot.cy}
+                r={dot.r}
+                fill={colors[getDotColorIndex(value, colors.length)]}
+                opacity={getDotOpacity(value, brightness, isRamp)}
+              />
+            );
+          })
         : dots.map((dot) => (
             <AnimatedDot
               key={`on-${dot.key}`}
@@ -74,7 +96,8 @@ export const SvgMatrixRenderer: React.FC<RendererCommonProps> = (props) => {
               cx={dot.cx}
               cy={dot.cy}
               r={dot.r}
-              fill={palette.on}
+              colors={colors}
+              isRamp={isRamp}
               animatedState={animatedState}
             />
           ))}

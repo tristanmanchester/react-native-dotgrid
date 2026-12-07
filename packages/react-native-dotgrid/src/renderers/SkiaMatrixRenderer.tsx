@@ -9,45 +9,68 @@ import {
 import React, { useMemo } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
 
-import { parseColorChannels } from '../colorUtils';
-import type { PackedFrame, RgbChannels } from '../internalTypes';
+import type { PackedFrame } from '../internalTypes';
+import { resolveLitColors } from '../paletteColors';
 import {
-  computeDotOpacity,
-  getPackedFrameAt,
-  getPackedFrameValue,
-  rgbaFromChannels
+  getDotColorIndex,
+  getDotOpacity,
+  getPackedFrameValue
 } from '../workletUtils';
 
 import type { RendererCommonProps } from './types';
 import { useRendererFrameState } from './useRendererFrameState';
 
+type PeakStyle = {
+  index: number;
+  scale: number;
+  haloColor: string;
+  haloWidth: number;
+};
+
 const drawPackedFrame = (
   canvas: SkCanvas,
-  paint: SkPaint,
   dots: RendererCommonProps['dots'],
   frame: PackedFrame,
   brightness: number,
-  tint: RgbChannels
+  colors: readonly string[],
+  isRamp: boolean,
+  peak: PeakStyle | null
 ) => {
   'worklet';
 
+  const paint: SkPaint = Skia.Paint();
+  paint.setAntiAlias(true);
+  const skColors = colors.map((color) => Skia.Color(color));
+
+  if (peak && peak.index >= 0 && peak.index < dots.length) {
+    const dot = dots[peak.index];
+    paint.setColor(Skia.Color(peak.haloColor));
+    canvas.drawCircle(dot.cx, dot.cy, dot.r + peak.haloWidth, paint);
+  }
+
   for (const dot of dots) {
     const value = getPackedFrameValue(frame, dot.index);
-    const alpha = computeDotOpacity(value, brightness);
+    const opacity = getDotOpacity(value, brightness, isRamp);
 
-    if (alpha <= 0) {
+    if (opacity <= 0) {
       continue;
     }
 
-    paint.setColor(Skia.Color(rgbaFromChannels(tint, alpha)));
-    canvas.drawCircle(dot.cx, dot.cy, dot.r, paint);
+    const color = skColors[getDotColorIndex(value, skColors.length)];
+    paint.setColor(color);
+    paint.setAlphaf(color[3] * opacity);
+
+    const radius = peak && dot.index === peak.index ? dot.r * peak.scale : dot.r;
+    canvas.drawCircle(dot.cx, dot.cy, radius, paint);
   }
 };
 
 export const SkiaMatrixRenderer: React.FC<RendererCommonProps> = (props) => {
-  const { width, height, dots, palette, brightness, frames, isStatic } = props;
-  const { frameIndex, framesSV, brightnessSV } = useRendererFrameState(props);
-  const tint = useMemo(() => parseColorChannels(palette.on), [palette.on]);
+  const { width, height, dots, palette, brightness, frames, isStatic, peakHalo, size } = props;
+  const { activeFrame, brightnessSV, peakIndex, peakScale } = useRendererFrameState(props);
+  const { colors, isRamp } = useMemo(() => resolveLitColors(palette.on), [palette.on]);
+  const haloColor = peakHalo?.color;
+  const haloWidth = peakHalo?.width ?? size / 3;
 
   const backgroundPicture = useMemo(
     () =>
@@ -70,26 +93,25 @@ export const SkiaMatrixRenderer: React.FC<RendererCommonProps> = (props) => {
       createPicture((canvas) => {
         'worklet';
 
-        const paint = Skia.Paint();
-        paint.setAntiAlias(true);
-
-        drawPackedFrame(canvas, paint, dots, frames[0] ?? [], brightness, tint);
+        drawPackedFrame(canvas, dots, frames[0] ?? [], brightness, colors, isRamp, null);
       }, { width, height }),
-    [brightness, dots, frames, height, tint, width]
+    [brightness, colors, dots, frames, height, isRamp, width]
   );
 
   const activePicture = useDerivedValue(() => {
-    const frame = getPackedFrameAt(framesSV.value, frameIndex.value);
+    const frame = activeFrame.value;
+    const currentBrightness = brightnessSV.value;
+    const peak =
+      haloColor !== undefined
+        ? { index: peakIndex.value, scale: peakScale.value, haloColor, haloWidth }
+        : null;
 
     return createPicture((canvas) => {
       'worklet';
 
-      const paint = Skia.Paint();
-      paint.setAntiAlias(true);
-
-      drawPackedFrame(canvas, paint, dots, frame, brightnessSV.value, tint);
+      drawPackedFrame(canvas, dots, frame, currentBrightness, colors, isRamp, peak);
     }, { width, height });
-  }, [dots, height, tint, width]);
+  });
 
   return (
     <Canvas style={{ width, height }}>

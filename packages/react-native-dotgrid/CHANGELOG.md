@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+- `levels` accepts a Reanimated shared value. VU frames are now built on the UI thread, so a live meter updates without re-rendering React.
+- `vuStyle="peak"` draws each VU column as a peak: brightest at the top, a step dimmer under it, a dimmer body and faint dots above. Columns past the end of `levels` stay off.
+- `palette.on` accepts a list of colours. A dot's value then picks its colour (dimmest first) instead of its opacity.
+- `peakHalo` rings the newest VU column's peak and makes it breathe. Breathing stops while `paused` is set or Reduce Motion is on.
+- `vu()` and `deriveVuLevelsFrame()` take an optional style.
+
+### Fixed
+- The frame driver no longer mutates a React ref that the UI thread holds a copy of. That raised a Worklets "Tried to modify key `current`" warning on every playback reset; the reset counter is now a shared value.
+- Removed dependency arrays from Reanimated worklet hooks, which Reanimated 4.7 ignores on native and warns about.
+- Palette colours are parsed by Skia, so named colours such as `white` work in the Skia renderer instead of falling back to green.
+
+### Changed
+- The matrix no longer calls `announceForAccessibility` on mount. It is still an accessible image with its label, but it no longer interrupts VoiceOver or TalkBack every time one appears.
+- Tested against Expo SDK 58: React Native 0.88, React 19.3, Reanimated 4.7, Worklets 0.13, Skia 2.14 and react-native-svg 15.16.
+- Built and type-checked with tsrs (TypeScript 7) and linted with oxlint.
+
 ## 0.3.2
 
 ### Fixed

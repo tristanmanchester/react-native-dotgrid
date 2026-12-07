@@ -6,14 +6,14 @@ import { useMatrixAnimationDriver } from '../useMatrixAnimationDriver';
 type DriverProbeProps = Parameters<typeof useMatrixAnimationDriver>[0];
 type ReportFrame = (index: number, generation: number) => void;
 
-const scheduledCallbacks: Array<{ fn: ReportFrame; args: Parameters<ReportFrame> }> = [];
-let animatedReactionCallback:
+const mockScheduledCallbacks: Array<{ fn: ReportFrame; args: Parameters<ReportFrame> }> = [];
+let mockAnimatedReactionCallback:
   | ((index: number, previous: number | null) => void)
   | null = null;
 
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: ReportFrame, ...args: Parameters<ReportFrame>) => {
-    scheduledCallbacks.push({ fn, args });
+    mockScheduledCallbacks.push({ fn, args });
   }
 }));
 
@@ -29,7 +29,7 @@ jest.mock('react-native-reanimated', () => {
       _prepare: () => number,
       react: (index: number, previous: number | null) => void
     ) => {
-      animatedReactionCallback = react;
+      mockAnimatedReactionCallback = react;
     },
     withTiming: (value: number) => value,
     withRepeat: (value: number) => value,
@@ -39,7 +39,7 @@ jest.mock('react-native-reanimated', () => {
     },
     useAnimatedStyle: (updater: () => unknown) => ({ __mocked: true, updater }),
     useAnimatedProps: (updater: () => unknown) => updater(),
-    createAnimatedComponent: <P,>(Component: React.ComponentType<P>) => Component
+    createAnimatedComponent: (Component: unknown) => Component
   };
 });
 
@@ -68,8 +68,8 @@ const expectStaleQueuedFrameCallbackIgnoredAfterReset = (
   expect(onFrame).toHaveBeenLastCalledWith(0);
   onFrame.mockClear();
 
-  animatedReactionCallback?.(2, 1);
-  expect(scheduledCallbacks).toHaveLength(1);
+  mockAnimatedReactionCallback?.(2, 1);
+  expect(mockScheduledCallbacks).toHaveLength(1);
 
   rerender(
     <DriverProbe
@@ -88,7 +88,7 @@ const expectStaleQueuedFrameCallbackIgnoredAfterReset = (
   expect(onFrame).toHaveBeenLastCalledWith(0);
   onFrame.mockClear();
 
-  const staleCallback = scheduledCallbacks.shift();
+  const staleCallback = mockScheduledCallbacks.shift();
   staleCallback?.fn(...(staleCallback?.args ?? []));
 
   expect(onFrame).not.toHaveBeenCalled();
@@ -96,8 +96,8 @@ const expectStaleQueuedFrameCallbackIgnoredAfterReset = (
 
 describe('useMatrixAnimationDriver race handling', () => {
   beforeEach(() => {
-    scheduledCallbacks.length = 0;
-    animatedReactionCallback = null;
+    mockScheduledCallbacks.length = 0;
+    mockAnimatedReactionCallback = null;
   });
 
   test('ignores a stale queued frame callback after reset', () => {

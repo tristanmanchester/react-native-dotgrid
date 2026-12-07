@@ -1,11 +1,11 @@
 import {
   clampForRender,
   clampFrameIndex,
-  computeDotOpacity,
+  getDotColorIndex,
+  getDotOpacity,
   getPackedFrameAt,
   getPackedFrameValue,
-  resolveFrameIndex,
-  rgbaFromChannels
+  resolveFrameIndex
 } from '../workletUtils';
 
 describe('workletUtils', () => {
@@ -46,14 +46,22 @@ describe('workletUtils', () => {
     expect(getPackedFrameValue([0.25, 0.5], 9)).toBe(0);
   });
 
-  test('computeDotOpacity multiplies brightness safely', () => {
-    expect(computeDotOpacity(0.5, 0.5)).toBe(0.25);
-    expect(computeDotOpacity(2, 0.75)).toBe(1);
-    expect(computeDotOpacity(0.5, -1)).toBe(0);
+  test('getDotOpacity fades a single colour by value and brightness', () => {
+    expect(getDotOpacity(0.5, 0.5, false)).toBe(0.25);
+    expect(getDotOpacity(2, 0.75, false)).toBe(1);
+    expect(getDotOpacity(0.5, -1, false)).toBe(0);
   });
 
-  test('rgbaFromChannels produces a clamped rgba color', () => {
-    expect(rgbaFromChannels({ r: 18, g: 244, b: 90 }, 2)).toBe('rgba(18, 244, 90, 1)');
-    expect(rgbaFromChannels({ r: 18, g: 244, b: 90 }, -1)).toBe('rgba(18, 244, 90, 0)');
+  test('getDotOpacity draws every lit ramp dot at full brightness', () => {
+    expect(getDotOpacity(0.25, 1, true)).toBe(1);
+    expect(getDotOpacity(0.25, 0.6, true)).toBe(0.6);
+    expect(getDotOpacity(0, 1, true)).toBe(0);
+  });
+
+  test('getDotColorIndex splits 0..1 into one band per colour', () => {
+    expect([0.1, 0.25, 0.26, 0.5, 0.75, 0.99, 1, 7].map((value) => getDotColorIndex(value, 4))).toEqual([
+      0, 0, 1, 1, 2, 3, 3, 3
+    ]);
+    expect(getDotColorIndex(0.9, 1)).toBe(0);
   });
 });

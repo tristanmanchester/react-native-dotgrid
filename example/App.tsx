@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   Matrix,
   digits,
@@ -13,7 +15,7 @@ import {
   type MatrixRenderer
 } from 'react-native-dotgrid';
 
-type Demo = 'digit' | 'wave' | 'loader' | 'vu' | 'pulse' | 'snake' | 'chevrons' | 'ripple' | 'showcase3x3' | 'benchmark';
+type Demo = 'live' | 'digit' | 'wave' | 'loader' | 'vu' | 'pulse' | 'snake' | 'chevrons' | 'ripple' | 'showcase3x3' | 'benchmark';
 
 type ScenarioProps = {
   title: string;
@@ -44,6 +46,44 @@ const Button = ({
   </Pressable>
 );
 
+// A conversation meter: a new peak column every 500 ms, scrolling once the grid
+// is full. Levels live in a shared value, so the meter never re-renders React.
+const LIVE_COLUMNS = 9;
+const LIVE_RAMP = ['#2c2125', '#35282c', '#5d454b', '#a77a80', '#e7b3b9'];
+
+const LiveMeter = ({ renderer }: { renderer: MatrixRenderer }) => {
+  const levels = useSharedValue<number[]>([]);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const id = setInterval(() => {
+      levels.value = [...levels.value, Math.random()].slice(-LIVE_COLUMNS);
+    }, 500);
+    return () => clearInterval(id);
+  }, [levels, paused]);
+
+  return (
+    <View style={{ alignItems: 'center', gap: 16 }}>
+      <Matrix
+        renderer={renderer}
+        rows={6}
+        cols={LIVE_COLUMNS}
+        size={12}
+        gap={5}
+        mode="vu"
+        vuStyle="peak"
+        levels={levels}
+        paused={paused}
+        palette={{ off: LIVE_RAMP[0], on: LIVE_RAMP.slice(1) }}
+        peakHalo={{ color: 'rgba(231,179,185,0.18)', width: 4 }}
+        ariaLabel="Conversation meter"
+      />
+      <Button active={paused} label={paused ? 'resume' : 'pause'} onPress={() => setPaused((value) => !value)} />
+    </View>
+  );
+};
+
 const ScenarioCard = ({ title, description, children }: ScenarioProps) => (
   <View
     style={{
@@ -64,7 +104,9 @@ const ScenarioCard = ({ title, description, children }: ScenarioProps) => (
 );
 
 export default function App() {
-  const [demo, setDemo] = useState<Demo>('digit');
+  const [demo, setDemo] = useState<Demo>('live');
+  const [waveFrame, setWaveFrame] = useState(0);
+  const [wavePaused, setWavePaused] = useState(false);
   const [renderer, setRenderer] = useState<MatrixRenderer>('skia');
   const [levels, setLevels] = useState<number[]>(Array.from({ length: 12 }, () => 0));
 
@@ -166,8 +208,29 @@ export default function App() {
 
   const demoView = (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12 }}>
+      {demo === 'live' && <LiveMeter renderer={renderer} />}
       {demo === 'digit' && <Matrix {...common} rows={7} cols={5} pattern={digits[5]} ariaLabel="Number five" />}
-      {demo === 'wave' && <Matrix {...common} rows={7} cols={7} frames={waveFrames} fps={20} loop ariaLabel="Wave animation" />}
+      {demo === 'wave' && (
+        <View style={{ alignItems: 'center', gap: 12 }}>
+          <Matrix
+            {...common}
+            rows={7}
+            cols={7}
+            frames={waveFrames}
+            fps={20}
+            loop
+            paused={wavePaused}
+            onFrame={setWaveFrame}
+            ariaLabel="Wave animation"
+          />
+          <Text style={{ color: '#8d8d8d', fontVariant: ['tabular-nums'] }}>onFrame: {waveFrame}</Text>
+          <Button
+            active={wavePaused}
+            label={wavePaused ? 'resume' : 'pause'}
+            onPress={() => setWavePaused((value) => !value)}
+          />
+        </View>
+      )}
       {demo === 'loader' && <Matrix {...common} rows={7} cols={12} frames={loaderFrames} fps={18} loop ariaLabel="Loader" />}
       {demo === 'pulse' && <Matrix {...common} rows={7} cols={12} frames={pulseFrames} fps={16} loop ariaLabel="Pulse" />}
       {demo === 'vu' && <Matrix {...common} rows={7} cols={12} mode="vu" levels={levels} ariaLabel="VU meter" />}
@@ -184,6 +247,7 @@ export default function App() {
   );
 
   return (
+    <SafeAreaProvider>
     <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={{ alignItems: 'center', justifyContent: 'center', paddingTop: 12, gap: 6 }}>
         <Text style={{ color: '#fff', fontWeight: '700' }}>react-native-dotgrid</Text>
@@ -201,12 +265,13 @@ export default function App() {
         contentContainerStyle={{ gap: 8, padding: 12 }}
         style={{ flexGrow: 0 }}
       >
-        {(['digit', 'wave', 'loader', 'pulse', 'vu', 'snake', 'chevrons', 'ripple', 'showcase3x3', 'benchmark'] as Demo[]).map((key) => (
+        {(['live', 'digit', 'wave', 'loader', 'pulse', 'vu', 'snake', 'chevrons', 'ripple', 'showcase3x3', 'benchmark'] as Demo[]).map((key) => (
           <Button key={key} active={demo === key} label={key} onPress={() => setDemo(key)} />
         ))}
       </ScrollView>
 
       {demo === 'benchmark' ? benchmarkView : demoView}
     </SafeAreaView>
+    </SafeAreaProvider>
   );
 }

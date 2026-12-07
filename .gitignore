@@ -16,3 +16,10 @@ dist
 
 # OS
 .DS_Store
+
+# Expo generates native projects on demand (expo run:ios / run:android)
+example/ios
+example/android
+
+# Packed tarballs from npm pack / smoke tests
+*.tgz

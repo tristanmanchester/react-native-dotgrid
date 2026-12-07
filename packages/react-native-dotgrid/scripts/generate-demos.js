@@ -10,23 +10,10 @@ const path = require('path');
 const { createCanvas } = require('canvas');
 const { spawn } = require('child_process');
 
-// Register ts-node to import TypeScript files
-require('ts-node').register({
-  transpileOnly: true,
-  compilerOptions: {
-    module: 'commonjs',
-    jsx: 'react'
-  }
-});
-
-// Import presets from source (avoiding JSX in Matrix component)
-const {
-  generateWaveFrames,
-  snake,
-  pulse,
-  ripple,
-  generateLoaderFrames
-} = require('../src/presets.ts');
+// Presets come from the built package so the demos match what ships.
+// `npm run generate:demos` builds first. Loaded lazily so the CLI helpers can be
+// required without a build.
+const loadPresets = () => require('../dist/cjs/presets.js');
 
 // Default styling matching Matrix component
 const DEFAULT_SIZE = 10;
@@ -137,13 +124,13 @@ function generateShowcaseFrames(maxFrames = 120) {
 
   const cellAnimations = [];
   cellAnimations[0] = [softPattern(7, 7, [[2, 2], [4, 4]], 1.8)];
-  cellAnimations[1] = generateWaveFrames(7, 7);
+  cellAnimations[1] = loadPresets().generateWaveFrames(7, 7);
   cellAnimations[2] = [softPattern(7, 7, [[0, 6]], 2.2)];
   cellAnimations[3] = [softPattern(7, 7, [[3, 0]], 1.6)];
-  cellAnimations[4] = pulse(7, 7, 18);
-  cellAnimations[5] = ripple(7, 7, { length: 42, wavelength: 3.5, speed: 6 });
-  cellAnimations[6] = snake(7, 7, 4);
-  cellAnimations[7] = generateLoaderFrames(7, 7);
+  cellAnimations[4] = loadPresets().pulse(7, 7, 18);
+  cellAnimations[5] = loadPresets().ripple(7, 7, { length: 42, wavelength: 3.5, speed: 6 });
+  cellAnimations[6] = loadPresets().snake(7, 7, 4);
+  cellAnimations[7] = loadPresets().generateLoaderFrames(7, 7);
   cellAnimations[8] = [softPattern(7, 7, [[5, 5], [1, 3], [3, 1]], 2)];
   const cellWidth = matrixSize * dotSize + (matrixSize - 1) * gap;
   const cellHeight = cellWidth;
@@ -399,12 +386,12 @@ async function main() {
 
   try {
     if (target === 'wave' || target === 'all') {
-      const frames = generateWaveFrames(7, 7);
+      const frames = loadPresets().generateWaveFrames(7, 7);
       await generateDemo('wave', frames, 20, outputDir, formats);
     }
 
     if (target === 'snake' || target === 'all') {
-      const frames = snake(7, 12);
+      const frames = loadPresets().snake(7, 12);
       await generateDemo('snake', frames, 20, outputDir, formats);
     }
 
